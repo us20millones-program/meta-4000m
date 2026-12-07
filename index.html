@@ -41,7 +41,7 @@ main{max-width:1100px;margin:0 auto;padding:0 20px 40px;display:grid;gap:18px;gr
 .chips{display:flex;flex-wrap:wrap;gap:5px}
 .chip{background:#E3ECF0;border-radius:4px;padding:1px 8px;font-size:.8rem}
 input,select{width:100%;font:inherit;font-size:.88rem;padding:5px 8px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink)}
-input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #F5B700;outline-offset:1px}
+input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid #F5B700;outline-offset:1px}
 .money{font-family:"JetBrains Mono",monospace}
 .bar{height:6px;background:#E3ECF0;border-radius:3px;margin-top:10px;overflow:hidden}
 .bar div{height:100%;background:var(--c);transition:width .3s}
@@ -103,8 +103,23 @@ pre{margin:0;background:var(--code);color:var(--codeink);padding:20px;border-rad
 .mainb i{color:#F5B700;font-style:normal}
 .c2{font-size:.85rem;color:var(--mut)}
 .fr{display:flex}.fr .t.l2{flex:1;min-width:0}.t.rn{width:auto;flex:none;padding:4px 10px;color:#7A97A8}
+/* Diario y Libro de oraciones */
+textarea{width:100%;font:inherit;font-size:.9rem;padding:8px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink);min-height:90px;resize:vertical}
+.jf{display:grid;gap:8px;grid-template-columns:150px 1fr;margin:10px 0}
+.jf textarea,.jf button{grid-column:1/-1}
+.jf button{justify-self:start}
+.jd{margin:18px 0 6px;font-weight:800;text-transform:capitalize}
+.je{background:#fff;border:1px solid var(--line);border-left:5px solid var(--c,#5B7080);border-radius:6px;padding:10px 14px;margin:6px 0}
+.je p{margin:4px 0;white-space:pre-wrap}
+.je .link{font-size:.8rem;padding:0 8px 0 0}
+.pray{background:var(--ink);color:var(--codeink);border-radius:6px;padding:20px;margin:10px 0}
+.pray h3{margin:0 0 8px;color:#F5B700;font-size:.85rem;text-transform:uppercase;letter-spacing:.06em}
+.pray p{margin:0 0 14px;font-size:1.1rem;line-height:1.7}
+.pray button{margin-right:8px}
+.pray .link{color:#9FB7C6}
+.pray .c2{color:#9FB7C6}
 @media (max-width:760px){.ide{grid-template-columns:1fr}#tree{border-right:0;border-bottom:1px solid #1d3b52;max-height:320px}}
-@media (max-width:420px){.row{grid-template-columns:1fr}}
+@media (max-width:420px){.row{grid-template-columns:1fr}.jf{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -140,6 +155,28 @@ pre{margin:0;background:var(--code);color:var(--codeink);padding:20px;border-rad
     <nav id="tree" aria-label="Árbol de proyectos"></nav>
     <div class="ed"><div id="tabs" hidden></div><div id="crumb"></div><div id="edit"></div></div>
   </div>
+</section>
+
+<section class="codep" id="diario-sec">
+  <h2>Diario</h2>
+  <p class="sub">Anota todo lo que se hizo, por fecha y por proyecto.</p>
+  <div class="jf">
+    <input type="date" id="jd" aria-label="Fecha">
+    <select id="jm" aria-label="Proyecto"></select>
+    <textarea id="jt" placeholder="¿Qué se hizo hoy?"></textarea>
+    <button id="jadd">Guardar nota</button>
+  </div>
+  <select id="jfil" aria-label="Filtrar por proyecto"></select>
+  <div id="jlist"></div>
+</section>
+
+<section class="codep" id="oracion-sec">
+  <h2>Libro de oraciones</h2>
+  <p class="sub">Una plegaria para cada día y un espacio para escribir la tuya.</p>
+  <div class="pray" id="ohoy"></div>
+  <textarea id="ot" placeholder="Escribe tu plegaria de hoy…"></textarea>
+  <div class="bar2"><button id="oadd">Guardar mi plegaria</button></div>
+  <div id="olist"></div>
 </section>
 
 <section class="codep">
@@ -576,10 +613,89 @@ async function pullA(){
   if (cg && cg.meta > 0 && cg.meta !== META) { META = cg.meta; try { localStorage.setItem("meta4000_total", String(META)); } catch(e) {} setTitle(); summary(); code(); }
   try { localStorage.setItem(AK, JSON.stringify(A)); } catch(e) {}
   $("sync2").textContent = "Árbol sincronizado";
-  renderTree(); renderEd();
+  renderTree(); renderEd(); renderDiario(); renderOr();
   if (!data.length) pushA();
 }
 renderTree(); renderEd(); setTitle();
+
+/* Diario + Libro de oraciones (se guardan en A.__diario y A.__oraciones, y viajan con meta_arbol) */
+const hoy = () => new Date().toLocaleDateString("en-CA");
+const fechaLarga = d => new Date(d + "T00:00:00").toLocaleDateString("es-CO", {weekday:"long", year:"numeric", month:"long", day:"numeric"});
+const nid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+function jItems(){ const d = (A.__diario = A.__diario || {}); return (d.items = d.items || []); }
+function oData(){ const d = (A.__oraciones = A.__oraciones || {}); d.items = d.items || []; d.dias = d.dias || []; return d; }
+
+const PLEGARIAS = [
+ "Señor, gracias por este nuevo día. Pon orden en mis pensamientos, claridad en mis decisiones y paz en mi corazón. Que lo que haga hoy sea limpio, útil y con buen fin. Amén.",
+ "Dios mío, te entrego mis proyectos y mis planes. Guíame para sembrar con honestidad y trabajar con constancia, y enséñame a esperar tu tiempo sin perder la fe. Amén.",
+ "Padre, gracias por lo que ya tengo: salud, familia, techo y trabajo. Que la gratitud me mantenga humilde y la esperanza me mantenga en pie. Amén.",
+ "Señor, dame sabiduría para escoger bien a mis aliados y valentía para decir la verdad. Que nunca gane algo a costa de la dignidad de otros. Amén.",
+ "Dios, hoy me siento cansado; renueva mis fuerzas. Recuérdame que no camino solo y que cada paso pequeño también cuenta. Amén.",
+ "Señor, bendice a quienes confían en mi trabajo: comercios, clientes y familias. Que lo que construyo les traiga bien y no carga. Amén.",
+ "Padre, cuando llegue la duda, dame calma; cuando llegue el éxito, dame humildad; cuando llegue el error, dame ganas de corregir. Amén.",
+ "Dios mío, protege a mi familia y a mis seres queridos. Guárdalos de todo mal y llénalos de salud y alegría. Amén.",
+ "Señor, ayúdame a administrar con justicia lo que me confías: el dinero, el tiempo y la palabra. Que nada se pierda por descuido ni por soberbia. Amén.",
+ "Gracias, Dios, por las puertas que se abrieron y por las que se cerraron. Guíame hacia lo que de verdad me conviene. Amén.",
+ "Padre, enséñame a descansar sin culpa y a trabajar sin ansiedad. Que mi mente se aquiete y mi corazón confíe. Amén.",
+ "Señor, dame generosidad para compartir lo que logre y paciencia para acompañar a quien apenas empieza. Que mi éxito sea también el de mi comunidad. Amén.",
+ "Dios, ilumina mis palabras en cada conversación de hoy. Que hable con respeto, escuche con atención y cumpla lo que prometo. Amén.",
+ "Señor, al terminar este día te entrego lo hecho y lo pendiente. Perdona mis fallas, agradece conmigo lo bueno y dame un sueño tranquilo. Amén."
+];
+let pOff = 0;
+const diaDelAnio = () => Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
+
+function initDiario(){
+  const opts = ['<option value="General">General</option>'].concat(S.map(m => `<option>${esc(m.id)}</option>`)).join("");
+  $("jm").innerHTML = opts;
+  $("jfil").innerHTML = '<option value="">Todos los proyectos</option>' + opts;
+  $("jd").value = hoy();
+}
+function renderDiario(){
+  const f = $("jfil").value;
+  const l = jItems().filter(x => !f || x.m === f).sort((a,b) => b.d.localeCompare(a.d) || b.id.localeCompare(a.id));
+  let h = "", last = "";
+  l.forEach(x => {
+    if (x.d !== last) { h += `<div class="jd">${esc(fechaLarga(x.d))}</div>`; last = x.d; }
+    const c = (S.find(m => m.id === x.m) || {}).color || "#5B7080";
+    h += `<div class="je" style="--c:${c}"><span class="chip">${esc(x.m)}</span><p>${esc(x.t)}</p><button class="link" data-jedit="${x.id}">Editar</button><button class="link" data-jdel="${x.id}">Eliminar</button></div>`;
+  });
+  $("jlist").innerHTML = h || '<p class="sub">Aún no hay notas.</p>';
+}
+function renderOr(){
+  const o = oData(), p = PLEGARIAS[(diaDelAnio() + pOff) % PLEGARIAS.length], hecho = o.dias.includes(hoy());
+  $("ohoy").innerHTML = `<h3>Oración del día · ${esc(fechaLarga(hoy()))}</h3><p>${esc(p)}</p>
+    <button id="ohecho">${hecho ? "✓ Oré hoy (quitar)" : "Marcar: oré hoy"}</button><button id="otra" class="link">Otra oración</button>
+    <span class="c2">Días orados: ${o.dias.length}</span>`;
+  $("olist").innerHTML = o.items.slice().sort((a,b) => b.d.localeCompare(a.d) || b.id.localeCompare(a.id)).map(x =>
+    `<div class="je"><div class="jd" style="margin:0">${esc(fechaLarga(x.d))}</div><p>${esc(x.t)}</p><button class="link" data-oedit="${x.id}">Editar</button><button class="link" data-odel="${x.id}">Eliminar</button></div>`).join("")
+    || '<p class="sub">Aún no has escrito plegarias propias.</p>';
+}
+
+$("jadd").addEventListener("click", () => {
+  const t = $("jt").value.trim(); if (!t) return;
+  jItems().push({id:nid(), d:$("jd").value || hoy(), m:$("jm").value, t});
+  $("jt").value = ""; persist(); renderDiario();
+});
+$("jfil").addEventListener("change", renderDiario);
+$("jlist").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const l = jItems();
+  if (b.dataset.jdel) { if (confirm("¿Eliminar esta nota?")) { A.__diario.items = l.filter(x => x.id !== b.dataset.jdel); persist(); renderDiario(); } }
+  else if (b.dataset.jedit) { const x = l.find(y => y.id === b.dataset.jedit), v = prompt("Editar nota:", x.t); if (v !== null && v.trim()) { x.t = v.trim(); persist(); renderDiario(); } }
+});
+$("oadd").addEventListener("click", () => {
+  const t = $("ot").value.trim(); if (!t) return;
+  oData().items.push({id:nid(), d:hoy(), t}); $("ot").value = ""; persist(); renderOr();
+});
+$("oracion-sec").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const o = oData();
+  if (b.id === "ohecho") { o.dias = o.dias.includes(hoy()) ? o.dias.filter(d => d !== hoy()) : o.dias.concat(hoy()); persist(); renderOr(); }
+  else if (b.id === "otra") { pOff++; renderOr(); }
+  else if (b.dataset.odel) { if (confirm("¿Eliminar esta plegaria?")) { o.items = o.items.filter(x => x.id !== b.dataset.odel); persist(); renderOr(); } }
+  else if (b.dataset.oedit) { const x = o.items.find(y => y.id === b.dataset.oedit), v = prompt("Editar plegaria:", x.t); if (v !== null && v.trim()) { x.t = v.trim(); persist(); renderOr(); } }
+});
+initDiario(); renderDiario(); renderOr();
 
 /* Nube (Supabase): inicio de sesión + sincronización */
 const setSync = t => { $("sync").textContent = t; };
